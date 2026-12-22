@@ -146,6 +146,9 @@ install_gate_scripts() {
   mkdir -p "$CLAUDE_HOME/hooks/gate"
   link_managed "$REPO/gate/scan-bash.sh"  "$CLAUDE_HOME/hooks/gate/scan-bash.sh"
   link_managed "$REPO/gate/check-plan.sh" "$CLAUDE_HOME/hooks/gate/check-plan.sh"
+  # Claude-only: wired by install_user_hooks' SessionStart entry, and omp does
+  # not read Claude hooks, so there is deliberately no omp-side link.
+  link_managed "$REPO/gate/session-start.sh" "$CLAUDE_HOME/hooks/gate/session-start.sh"
 
   local omp_home="$HOME/.omp/agent"
   if [ -d "$omp_home" ]; then
@@ -677,30 +680,33 @@ seed_pilotfish_block() {
 
 # --- user settings hooks: surgical jq merge ------------------------------------
 #
-# Owns nothing in settings.json. It ADDS four hook entries and never modifies or
+# Owns nothing in settings.json. It ADDS five hook entries and never modifies or
 # removes anything already there: an entry is added only when no hook anywhere
 # in the file already carries its exact command string, which is what makes a
 # re-run a no-op.
 #
-# The two gate entries use the hooks EXEC form: because "args" is present the
-# command is executed directly and each args element is passed as one argument
-# with no shell quoting, so ${CLAUDE_PROJECT_DIR} — the project root where the
-# session started — reaches the script as $1 whatever the path contains.
+# The three gate entries (approval, disarm, session-start) use the hooks EXEC
+# form: because "args" is present the command is executed directly and each
+# args element is passed as one argument with no shell quoting, so
+# ${CLAUDE_PROJECT_DIR} (the project root where the session started) reaches
+# the script as $1 whatever the path contains.
 
 install_user_hooks() {
-  local bell_stop bell_notify gate_pre gate_stop specs base tmp
+  local bell_stop bell_notify gate_pre gate_stop session_start specs base tmp
 
   # omp/extensions/bell.ts hand-copies these two sound paths; change both.
   bell_stop='afplay /System/Library/Sounds/Glass.aiff 2>/dev/null || true'
   bell_notify='afplay /System/Library/Sounds/Ping.aiff 2>/dev/null || true'
   gate_pre="$CLAUDE_HOME/hooks/approval-gate.sh"
   gate_stop="$CLAUDE_HOME/hooks/disarm-gate.sh"
+  session_start="$CLAUDE_HOME/hooks/gate/session-start.sh"
 
   specs="$(jq -n \
     --arg bell_stop "$bell_stop" \
     --arg bell_notify "$bell_notify" \
     --arg gate_pre "$gate_pre" \
     --arg gate_stop "$gate_stop" \
+    --arg session_start "$session_start" \
     '[
       { event: "Stop", cmd: $bell_stop, entry: {
           hooks: [ { type: "command", command: $bell_stop, async: true } ] } },
@@ -713,6 +719,9 @@ install_user_hooks() {
                      statusMessage: "approval gate" } ] } },
       { event: "Stop", cmd: $gate_stop, entry: {
           hooks: [ { type: "command", command: $gate_stop,
+                     args: ["${CLAUDE_PROJECT_DIR}"] } ] } },
+      { event: "SessionStart", cmd: $session_start, entry: {
+          hooks: [ { type: "command", command: $session_start,
                      args: ["${CLAUDE_PROJECT_DIR}"] } ] } }
     ]')"
 
@@ -763,10 +772,10 @@ install_user_hooks() {
   chmod "$mode" "$tmp"
   mv "$tmp" "$SETTINGS"
   if [ "$existed" = 'yes' ]; then
-    say "merged   bell + approval-gate hooks into $SETTINGS"
+    say "merged   bell + gate hooks into $SETTINGS"
     n_linked=$((n_linked + 1))
   else
-    say "created  $SETTINGS (bell + approval-gate hooks)"
+    say "created  $SETTINGS (bell + gate hooks)"
     n_seeded=$((n_seeded + 1))
   fi
 }
