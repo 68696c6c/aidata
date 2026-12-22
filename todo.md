@@ -735,6 +735,41 @@ itself.
 
 ---
 
+## 12. Deterministic pipeline is omp-only; reviewer/verifier content boundary is prose, not mechanism
+
+Found 2026-12-21. The reviewer+verifier workflow is deterministic in exactly one place: `omp/hooks/write-gate.ts`'s phase machine (DISARMED→ARMED→EXECUTED→VERIFIED→REVIEWED) gating `git push` / `gh pr create|merge`. Everything else is convention.
+
+1. **The Claude gate has no pipeline at all.** `claude/hooks/approval-gate.sh` is marker + plan-shape + orchestrator rules; `git push` sits on the DISARMED allowlist. No phase state (the hook is a fresh process per tool call) and no subagent-completion event wired (settings.json carries only PreToolUse/Stop/Notification).
+2. **The pipeline gates shipping, not content.** Phase credits bind to spawned agent display names (`creditOf`); nothing inspects what a reviewer/verifier/executor writes mid-run. Reviewer and verifier spawn with no marker and no plan (read-only whitelist); their read-only status is prose in `agents/*.md`, not mechanism.
+3. **Self-protection is narrow and tool-limited.** omp's `PROTECTED_PREFIXES` covers hook dirs and `aidata/gate` only, NOT `agents/` (role definitions) or `claude/review/` (the doctrine). The check intercepts `write`/`edit` tool calls; subagent Bash (`sed -i`, heredoc) bypasses it. Claude subagents have a blanket `agent_id` early-allow with zero self-protection (the omp gate's own comment calls this out).
+
+**Design principle (Aaron, 2026-12-21):** the point of the deterministic mechanism is that agents cannot be trusted to follow instructions exactly. The deterministic layer should ORCHESTRATE the agents (sequence and constrain them), not trust agent prose to bound the agents. Today it is inverted: mechanism sequences shipping while prose bounds content.
+
+Fix direction (needs its own plan): port the phase machine to the Claude gate (state file + SubagentStop wiring + push gating; state-file ownership and crash semantics are the design forks), extend protected paths to `agents/` and `claude/review/` in both harnesses, scan subagent Bash for protected-path writes, add self-protection ahead of the Claude `agent_id` early-allow.
+
+---
+
+## 13. Live behavior tracks the checkout: unmerged branches and uncommitted work silently fork the gate
+
+Found 2026-12-21. The omp write-gate, hooks, role files, and review doctrine are symlinked into or generated from the aidata checkout, so whatever the checkout holds IS the live behavior, for every session, in every repo. Two forks of that rule bit in two months:
+
+1. **Unmerged chain.** The memory-device carve-out (`feat/omp-memory-parity`, commits `634ad94` + `c381ba3`, PR #11) sat unmerged while later work ran on `feat/arm-wakeup`; the live gate blocked `retain`/`recall`/`reflect` for the main session and hindsight was write-frozen from ~2026-10-29 while the server stayed healthy. The chain should have been stacked: each PR targeting the previous branch, or merged in order immediately (Aaron, 2026-12-21).
+2. **Uncommitted work.** `defaultThinkingLevel: max` (omp/config.yml), `reflect` for reviewer/verifier, and four skill directories sat uncommitted on the same checkout, invisible to main, to other sessions, and to any fresh clone.
+
+A stalled PR chain or a dirty live checkout is a BLOCKER to surface, not status to file (Aaron, 2026-12-21). Session-end hygiene: commit or discard; the end-of-session report names any open PRs touching linked files. install.sh could warn when the checkout is behind origin/main on linked paths.
+
+---
+
+## 14. Port the deterministic workflow to Claude and make the gate orchestrate the agents
+
+Work item, from finding 12 (Aaron, 2026-12-21): the deterministic layer should ORCHESTRATE the agents (sequence and constrain them) instead of trusting agent prose to stay in bounds. Three parts, each needing its own approved plan before implementation:
+
+1. **Claude pipeline state machine.** Port EXECUTED→VERIFIED→REVIEWED + shipping gating to `claude/hooks/approval-gate.sh`. Design forks: session-keyed state file (ownership, crash residue, concurrent sessions) vs deriving state from the transcript; wiring `SubagentStop` and parsing verifier/reviewer reports vs crediting on completion alone; where push-denial lives in the PreToolUse Bash scan.
+2. **Content boundary becomes mechanism.** Extend protected paths to `agents/` and `claude/review/` in BOTH gates, ahead of the Claude `agent_id` early-allow; scan subagent Bash for writes to protected paths (the write/edit-only check has a `sed -i`/heredoc hole).
+3. **Reviewer/verifier read-only by construction.** Their tool lists drop write capability at the harness level where the schema allows it, and their plan-free spawn whitelist is re-earned only while that holds.
+
+---
+
 ## Verified good on 2026-08-31 — do not redo
 
 | Check | Result |

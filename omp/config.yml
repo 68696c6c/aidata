@@ -1,5 +1,6 @@
 tools:
   approvalMode: yolo
+defaultThinkingLevel: max
 setupVersion: 2
 modelRoles:
   review: fireworks/kimi-k3
