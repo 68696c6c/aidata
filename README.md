@@ -388,7 +388,7 @@ reads its own configuration at boot rather than hardcoding it:
 - `hindsight.llmProvider` / `hindsight.llmModel` — extra keys in the
   `hindsight:` block of `omp/config.yml` (omp's schema-closed config registry
   ignores them; the extension reads the file itself). Current values:
-  `fireworks` + `accounts/fireworks/models/deepseek-v4p1-flash` — the
+  `fireworks` + `accounts/fireworks/models/deepseek-v4p1-flash`, the
   provider default llama-v3p1-8b is not deployed on this account;
   gpt-oss-120b, hindsight's recommended extraction model, was removed from
   Fireworks serverless on 2026-11-07 (404s from 2026-11-24); and
