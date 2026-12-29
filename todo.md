@@ -768,6 +768,42 @@ Work item, from finding 12 (Aaron, 2026-12-21): the deterministic layer should O
 2. **Content boundary becomes mechanism.** Extend protected paths to `agents/` and `claude/review/` in BOTH gates, ahead of the Claude `agent_id` early-allow; scan subagent Bash for writes to protected paths (the write/edit-only check has a `sed -i`/heredoc hole).
 3. **Reviewer/verifier read-only by construction.** Their tool lists drop write capability at the harness level where the schema allows it, and their plan-free spawn whitelist is re-earned only while that holds.
 
+## 15. Extension health-check: hindsight treats a 404 on / as "up"
+
+Potential, unstarted — noted 2026-12-28 after the hindsight memory outage (PR #15).
+
+`omp/extensions/hindsight.ts` treats any HTTP response on apiUrl (even the
+404 the server returns for /) as "up". After booting the server, read back
+its startup LLM verification (server log tail or a real health endpoint) and
+`ctx.ui.notify` loudly when it failed — the server's own WARNING announced
+the dead model on every boot and nothing surfaced it.
+
+## 16. Retry-queue watchdog: failed retains are invisible outside the server log
+
+Potential, unstarted — noted 2026-12-28 after the hindsight memory outage (PR #15).
+
+Nothing watches hindsight's retry queue; retry_blocked/pending > 0 appears
+only in `~/.hindsight/logs/server.log`. Five weeks of failed retains were
+invisible because of it. Surface the count (log scan or API) somewhere Aaron
+looks.
+
+## 17. Stale-verification-at-merge rule
+
+Potential, unstarted — noted 2026-12-28 after the hindsight memory outage (PR #15).
+
+PR 11 was tested 2026-10-28 on a working pipeline and merged 2026-12-21
+without re-verification, into a world where the model had been dead for
+weeks. Rule: a PR merged more than N days after its gate run must re-run
+verification or the merge is blocked.
+
+## 18. Multi-LLM failover for the hindsight extension
+
+Potential, unstarted — noted 2026-12-28 after the hindsight memory outage (PR #15).
+
+Hindsight supports `HINDSIGHT_API_LLM_1_*` failover members; the extension
+passes a single provider/model. A second provider would have masked the
+Fireworks gpt-oss-120b removal entirely.
+
 ---
 
 ## Verified good on 2026-08-31 — do not redo
