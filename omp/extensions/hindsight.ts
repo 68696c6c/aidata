@@ -114,7 +114,7 @@ export default function (pi: ExtensionAPI) {
         ...process.env,
         HINDSIGHT_API_PORT: new URL(apiUrl).port || "8888",
         HINDSIGHT_API_LLM_PROVIDER: cfg.llmProvider ?? "fireworks",
-        HINDSIGHT_API_LLM_MODEL: cfg.llmModel ?? "accounts/fireworks/models/gpt-oss-120b",
+        HINDSIGHT_API_LLM_MODEL: cfg.llmModel ?? "accounts/fireworks/models/deepseek-v4p1-flash",
         HINDSIGHT_API_LLM_API_KEY: key,
       },
     }).unref();
